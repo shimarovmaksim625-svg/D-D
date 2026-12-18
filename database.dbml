@@ -1,0 +1,126 @@
+Project DnD_Ollama_Game {
+  database_type: 'PostgreSQL'
+  Note: 'Database model for the D&D/Ollama console game. Not connected to the application.'
+}
+
+Enum roll_result {
+  critical_failure
+  failure
+  success
+  good_success
+  critical_success
+}
+
+Enum session_status {
+  active
+  finished
+  exited
+}
+
+Enum achievement_source {
+  character
+  story
+}
+
+Table achievements {
+  id bigint [pk, increment]
+  name varchar(100) [not null, unique]
+  description varchar(255)
+  source achievement_source [not null]
+  created_at timestamp [not null, default: `now()`]
+
+  Note: 'Character and story achievements.'
+}
+
+Table characters {
+  id bigint [pk, increment]
+  name varchar(100) [not null, unique]
+  modifier integer [not null]
+  fixed_stats boolean [not null, default: false]
+  fixed_hp integer
+  fixed_mana integer
+  fixed_luck integer
+  achievement_id bigint [not null, ref: > achievements.id]
+  created_at timestamp [not null, default: `now()`]
+
+  Note: 'Available character templates.'
+}
+
+Table items {
+  id bigint [pk, increment]
+  name varchar(100) [not null, unique]
+  description varchar(255)
+  created_at timestamp [not null, default: `now()`]
+
+  Note: 'Base inventory items.'
+}
+
+Table players {
+  id bigint [pk, increment]
+  character_id bigint [not null, ref: > characters.id]
+  name varchar(100) [not null]
+  hp integer [not null]
+  mana integer [not null]
+  luck integer [not null]
+  hp_points integer [not null, default: 0]
+  mana_points integer [not null, default: 0]
+  created_at timestamp [not null, default: `now()`]
+
+  Note: 'Heroes created during a play session.'
+}
+
+Table game_sessions {
+  id bigint [pk, increment]
+  player_id bigint [not null, ref: > players.id]
+  ollama_model varchar(100) [not null]
+  status session_status [not null, default: 'active']
+  started_at timestamp [not null, default: `now()`]
+  ended_at timestamp
+
+  Note: 'One session may contain an unlimited number of story steps.'
+}
+
+Table story_steps {
+  id bigint [pk, increment]
+  session_id bigint [not null, ref: > game_sessions.id]
+  step_number integer [not null]
+  scene text [not null]
+  player_action text [not null]
+  model_response text
+  hp_delta integer [not null, default: 0]
+  mana_delta integer [not null, default: 0]
+  luck_delta integer [not null, default: 0]
+  die_value integer [not null]
+  roll_result roll_result [not null]
+  achievement_id bigint [ref: > achievements.id]
+  created_at timestamp [not null, default: `now()`]
+
+  indexes {
+    (session_id, step_number) [unique]
+  }
+
+  Note: 'An endless story is represented by an unlimited sequence of steps.'
+}
+
+Table player_inventories {
+  id bigint [pk, increment]
+  player_id bigint [not null, ref: > players.id]
+  item_id bigint [not null, ref: > items.id]
+  quantity integer [not null, default: 0]
+
+  indexes {
+    (player_id, item_id) [unique]
+  }
+}
+
+Table player_achievements {
+  player_id bigint [not null, ref: > players.id]
+  achievement_id bigint [not null, ref: > achievements.id]
+  earned_at timestamp [not null, default: `now()`]
+
+  indexes {
+    (player_id, achievement_id) [pk]
+  }
+
+  Note: 'Achievements earned by a player.'
+}
